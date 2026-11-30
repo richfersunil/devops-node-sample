@@ -87,7 +87,8 @@ jobs:
       - name: Package application
         id: pack
         run: |
-          VERSION="${{ github.run_number }}-$(echo ${{ github.sha }} | cut -c1-7)"
+          set -euo pipefail
+          VERSION="${{ github.run_number }}-$(echo "${{ github.sha }}" | cut -c1-7)"
           ARTIFACT="devops-node-sample-${VERSION}.tgz"
           echo "Building artifact: $ARTIFACT"
           # bundle only what the server needs at runtime
@@ -99,13 +100,21 @@ jobs:
 
       # ---- Upload the artifact to Nexus (raw hosted repository) ----
       - name: Publish artifact to Nexus
+        env:
+          NEXUS_BASE_URL: ${{ secrets.NEXUS_URL }}
+          NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
+          NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+          ARTIFACT: ${{ env.ARTIFACT }}
         run: |
+          set -euo pipefail
+          CLEAN_URL="${NEXUS_BASE_URL%/}"
+          TARGET_URL="${CLEAN_URL}/repository/node-artifacts/${ARTIFACT}"
           echo "Uploading $ARTIFACT to Nexus..."
-          curl -sS --fail \
-            -u "${{ secrets.NEXUS_USERNAME }}:${{ secrets.NEXUS_PASSWORD }}" \
+          curl -sS --fail-with-body -X PUT \
+            -u "${NEXUS_USERNAME}:${NEXUS_PASSWORD}" \
             --upload-file "$ARTIFACT" \
-            "${{ secrets.NEXUS_URL }}/repository/node-artifacts/${ARTIFACT}"
-          echo "Uploaded to Nexus: ${{ secrets.NEXUS_URL }}/repository/node-artifacts/${ARTIFACT}"
+            "$TARGET_URL"
+          echo "Uploaded to Nexus: $TARGET_URL"
 
       # ---- Also keep a copy on the GitHub run for easy download ----
       - name: Upload artifact to GitHub run
